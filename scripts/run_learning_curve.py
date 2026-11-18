@@ -184,7 +184,7 @@ def main():
         if args.extra == "ecg" or args.movement_gate:
             from preictal.data.seizeit2_extra import load_extra
             print("Loading ECG and movement features...")
-            EX = load_extra(W, args.features)
+            EX = load_extra(W, args.features, subjects=pool)          # development patients only
 
         def patient_matrix(rows):
             base = W.X[rows] if args.extra == "none" else np.hstack([W.X[rows], EX["ecg"][rows]])

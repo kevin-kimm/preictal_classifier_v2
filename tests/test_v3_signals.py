@@ -190,7 +190,8 @@ def test_load_extra_lines_up_windows_and_refuses_mismatches(tmp_path):
     mov = np.arange(len(starts), dtype=np.float32)
     _write_extra(tmp_path / "features_seizeit2_extra" / "seizeit2" / "r1.npz", starts, ecg, mov)
     pick = np.array([7, 2, 4])
-    W = SimpleNamespace(y=np.zeros(3), recordings=["r1"], recording=np.zeros(3, int), starts=starts[pick])
+    W = SimpleNamespace(y=np.zeros(3), recordings=["r1"], recording=np.zeros(3, int), starts=starts[pick],
+                        subjects=["seizeit2:sub-001"], subject=np.zeros(3, int))
     ex = load_extra(W, feat)
     np.testing.assert_array_equal(ex["ecg"], ecg[pick])
     np.testing.assert_array_equal(ex["movement"], mov[pick])
@@ -200,6 +201,21 @@ def test_load_extra_lines_up_windows_and_refuses_mismatches(tmp_path):
     W.recordings = ["missing"]
     with pytest.raises(FileNotFoundError):
         load_extra(W, feat)
+
+
+def test_load_extra_skips_recordings_of_other_patients(tmp_path):
+    """The feature folder also holds lockbox patients' EEG features, which have no extra files."""
+    feat = tmp_path / "features_seizeit2"
+    starts = np.arange(0.0, 20.0, 5.0)
+    _write_extra(tmp_path / "features_seizeit2_extra" / "seizeit2" / "dev.npz", starts,
+                 np.ones((4, 5), np.float32), np.ones(4, np.float32))
+    W = SimpleNamespace(y=np.zeros(8), recordings=["dev", "lockbox"], recording=np.repeat([0, 1], 4),
+                        starts=np.tile(starts, 2), subjects=["seizeit2:sub-001", "seizeit2:sub-003"],
+                        subject=np.repeat([0, 1], 4))
+    with pytest.raises(FileNotFoundError):
+        load_extra(W, feat)                                       # asking for everyone still needs every file
+    ex = load_extra(W, feat, subjects={"seizeit2:sub-001"})
+    assert np.all(ex["ecg"][:4] == 1) and np.isnan(ex["ecg"][4:]).all() and np.isnan(ex["movement"][4:]).all()
 
 
 def test_extraction_script_end_to_end(tmp_path):

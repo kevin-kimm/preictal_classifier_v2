@@ -71,11 +71,13 @@ def read_stretch(path: Path, idx: list[int], a: float, b: float):
     return np.vstack(sig), fs.pop(), r0 * rs
 
 
-def load_extra(W, features_dir: Path, dataset: str = "seizeit2") -> dict:
+def load_extra(W, features_dir: Path, dataset: str = "seizeit2", subjects: set[str] | None = None) -> dict:
     """ECG features, ECG coverage and movement index lined up with the loaded windows W.
 
     Returns {"ecg": n x 5, "ecg_coverage": n, "movement": n} (NaN where the recording has no such
-    signal). Raises if a recording's extra file is missing or its window starts don't match.
+    signal). Only recordings of `subjects` are read (all if None): the feature folder also holds the
+    lockbox patients' EEG features, which have no extra files and stay NaN. Raises if one of those
+    recordings' extra file is missing or its window starts don't match.
     """
     from ..features.ecg import FEATURES_ECG
     from ..models.train import feature_file
@@ -86,6 +88,10 @@ def load_extra(W, features_dir: Path, dataset: str = "seizeit2") -> dict:
            "movement": np.full(n, np.nan, dtype=np.float32)}
     for code, name in enumerate(W.recordings):
         idx = np.flatnonzero(W.recording == code)
+        if len(idx) == 0:
+            continue
+        if subjects is not None and W.subjects[W.subject[idx[0]]] not in subjects:
+            continue                                      # e.g. lockbox recordings: never read, left NaN
         f = feature_file(extra_dir, dataset, name)
         if not f.exists():
             raise FileNotFoundError(f"no ECG/movement features for {name} in {extra_dir}; "

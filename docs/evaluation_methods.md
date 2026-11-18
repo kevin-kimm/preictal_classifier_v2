@@ -522,6 +522,8 @@ See Section 14, at the end of this document, after the version history.
 
 Otherwise the device keeps EEG features only. Reported whatever the result: the never-learning model with and without ECG, the ≤ 1 setting, and ECG coverage (`results/seizeit2_dev/extra_signals_coverage.md`).
 
+**Implementation note (2026-11-17, before any result).** The extraction finished for all 538 development recordings, but both runs stopped while loading: the SeizeIT2 feature folder also holds the lockbox patients' EEG features (from the D2 lockbox run), and the new loader asked for ECG and movement files for every recording in it. The loader now reads them only for the development patients the simulation uses; lockbox recordings are never read and stay empty (tested). Nothing about the method changes.
+
 **Known limits.** The patients were in hospital, mostly in bed, so their heart rate varies less than in daily life. Heart-rate changes that start at seizure onset can't help, because warnings must come at least 5 s before onset. 31 scored steps give limited power, which is why Phase B, with about four times the data, is the deciding test.
 
 ### 11.16 Phase A experiment 4: movement gating of alarms (v1.34, written before it is run)
