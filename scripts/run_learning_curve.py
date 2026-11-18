@@ -24,6 +24,13 @@ Usage, from the repo root with .venv active (after the lockbox alarm run has fin
                      (v1.22: also evaluates faster recalibration and a stricter first day after each
                       seizure, as comparison arms with the same models)
                      (v1.21: also writes every alarm, with its timing, to alarm_log<tag>.csv)
+    python scripts/run_learning_curve.py --adaptive --arms --extra ecg --tag _ecg
+                     (v1.34, Phase A experiment 3: heart-rate features from the chest ECG are added to
+                      every model's inputs, with the same 10 min context and personal baseline;
+                      needs scripts/extract_seizeit2_extra.py first)
+    python scripts/run_learning_curve.py --adaptive --arms --movement-gate --tag _gate
+                     (v1.34, Phase A experiment 4: adds the arms fast_gate and fast_gate_recal, which stop
+                      alarms while the wearer is moving; add --extra ecg if experiment 3 adopts it)
 
 Outputs: results/seizeit2_dev/learning_curve.md and .csv, results/figures/learning_curve.png
 """
@@ -46,6 +53,9 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "src"))
 
 from preictal.alarm.alarm import alarm_times  # noqa: E402
+from preictal.alarm.gating import (  # noqa: E402
+    GateLookup, choose_threshold_bisect_gated, gate_level, gated, moving,
+)
 from preictal.config import load_config  # noqa: E402
 from preictal.data.labels import EXCLUDED, INTERICTAL, PREICTAL, LabelRules  # noqa: E402
 from preictal.data.seizeit2 import FEATURE_CODE, VERSION_TEXT, cohort  # noqa: E402
@@ -134,6 +144,10 @@ def main():
     ap.add_argument("--recipes", action="store_true", help="v1.23: personal75 and patient_only recipes too")
     ap.add_argument("--summarize-only", action="store_true",
                     help="rebuild the report and figure from an existing learning_curve<tag>.csv, without rerunning")
+    ap.add_argument("--extra", choices=["none", "ecg"], default="none",
+                    help="v1.34 experiment 3: add heart-rate features from the chest ECG to every model")
+    ap.add_argument("--movement-gate", action="store_true",
+                    help="v1.34 experiment 4: also evaluate the fast_gate and fast_gate_recal arms (needs --arms)")
     args = ap.parse_args()
     RECAL_S, REF_S, MIN_REF_S = 6 * 3600.0, 24 * 3600.0, 2 * 3600.0
     global MODELS
@@ -143,6 +157,10 @@ def main():
     ARMS = ("adaptive", "fast", "strict24", "fast_strict24")
     if args.arms and not args.adaptive:
         sys.exit("--arms needs --adaptive")
+    if args.movement_gate:
+        if not args.arms:
+            sys.exit("--movement-gate needs --arms (its arms are built on the fast schedule)")
+        ARMS = ARMS + ("fast_gate", "fast_gate_recal")
     args.out.mkdir(parents=True, exist_ok=True)
     t_start = time.time()
 
@@ -162,10 +180,16 @@ def main():
     else:
         print("Loading features...")
         W = load_windows(args.features, ("seizeit2",), version=version, keep_per_channel=False)
+        EX = None
+        if args.extra == "ecg" or args.movement_gate:
+            from preictal.data.seizeit2_extra import load_extra
+            print("Loading ECG and movement features...")
+            EX = load_extra(W, args.features)
 
         def patient_matrix(rows):
-            ctx = context_features(W.X[rows], W.timeline[rows], W.t_end[rows], CONTEXT_S)
-            return np.hstack([W.X[rows], ctx]).astype(np.float32)
+            base = W.X[rows] if args.extra == "none" else np.hstack([W.X[rows], EX["ecg"][rows]])
+            ctx = context_features(base, W.timeline[rows], W.t_end[rows], CONTEXT_S)
+            return np.hstack([base, ctx]).astype(np.float32)
 
         print("Preparing the other development patients' training rows...")
         parts_X, parts_y, parts_s = [], [], []
@@ -262,6 +286,21 @@ def main():
                 rec["inter_h_0_6"] = float(((since >= 0) & (since < 6)).sum() * step_s / 3600)
                 rec["inter_h_6_24"] = float(((since >= 6) & (since < 24)).sum() * step_s / 3600)
                 rec["inter_h_24p"] = float((since >= 24).sum() * step_s / 3600)
+                gate = None
+                if args.movement_gate:
+                    # v1.34: the gate level comes only from windows the device knows are normal at this step
+                    mov_p = EX["movement"][rows]
+                    gate_ref = st.baseline if st.k == 0 else st.train[y[st.train] == INTERICTAL]
+                    level = gate_level(mov_p[gate_ref]) if len(gate_ref) else float("nan")
+                    is_moving = moving(mov_p, level)
+                    gate = GateLookup(t, is_moving)
+                    inter_test = test[~pre_mask]
+                    rec["gate_level"] = level
+                    rec["gate_ref_windows"] = int(np.isfinite(mov_p[gate_ref]).sum()) if len(gate_ref) else 0
+                    rec["gated_share_interictal"] = float(is_moving[inter_test].mean()) if len(inter_test) else float("nan")
+                    rec["gated_share_preictal"] = float(is_moving[test[pre_mask]].mean()) if pre_mask.any() else float("nan")
+                if args.extra == "ecg":
+                    rec["ecg_present_test"] = float(np.isfinite(EX["ecg"][rows][test, 1]).mean()) if len(test) else float("nan")
                 for name, model in models.items():
                     rec[f"auroc_{name}"] = auroc(pre_mask, predict_proba(model, P[test])[:, 0])
                     # threshold from what the device knew at this step
@@ -345,7 +384,7 @@ def main():
                             rec[f"recalibrations_{key}"] = len(thr_k) - 1
                     if args.arms:
                         # v1.22 arms: the same model, different threshold schedules
-                        def schedule(rel_ref, s_ref, thr0, tg, lag, every, min_ref):
+                        def schedule(rel_ref, s_ref, thr0, tg, lag, every, min_ref, gate_=None):
                             times_k, thr_k = [st.cutoff], [thr0]
                             r = st.cutoff + every
                             while r < st.next_onset:
@@ -353,8 +392,11 @@ def main():
                                 m = (t[rel_ref] > max(st.cutoff, hi - REF_S)) & (t[rel_ref] <= hi)
                                 if m.sum() * step_s >= min_ref:
                                     times_k.append(r)
-                                    thr_k.append(choose_threshold_bisect(seqs_for(rel_ref[m], s_ref[m], t, y, tl),
-                                                                         tg, step_s, n_cand, **kw)[0])
+                                    seqs_m = seqs_for(rel_ref[m], s_ref[m], t, y, tl)
+                                    thr_k.append(choose_threshold_bisect(seqs_m, tg, step_s, n_cand, **kw)[0]
+                                                 if gate_ is None else
+                                                 choose_threshold_bisect_gated(seqs_m, gate_, tg, step_s, n_cand,
+                                                                               **kw)[0])
                                 r += every
                             return np.array(times_k), np.array(thr_k)
 
@@ -384,6 +426,17 @@ def main():
                                 fn[(5.0, f"{base}_strict24" if base == "fast" else "strict24")] = (
                                     lambda tt, lo=lo, hi_=hi_: np.where(np.asarray(tt) < st.cutoff + STRICT_S,
                                                                          np.maximum(lo(tt), hi_(tt)), lo(tt)))
+                            if gate is not None:
+                                # v1.34 experiment 4. fast_gate: the fast schedule's thresholds, with no alarm while
+                                # moving. fast_gate_recal: the gate also applies when every threshold is chosen, so
+                                # the device aims for the same false-alarm target with the gate in place.
+                                for tg in TARGETS:
+                                    fn[(tg, "fast_gate")] = gated(fn[(tg, "fast")], gate)
+                                    thr0g = choose_threshold_bisect_gated(inner, gate, tg, step_s, n_cand, **kw)[0]
+                                    sched = (at(*schedule(cal, s_cal, thr0g, tg, FAST_LAG_S, FAST_EVERY_S, FAST_MIN_S,
+                                                          gate_=gate)) if len(cal) else
+                                             (lambda tt, v=thr0g: np.full(len(tt), v)))
+                                    fn[(tg, "fast_gate_recal")] = gated(sched, gate)
                         for tg in TARGETS:
                             for arm in ARMS:
                                 key = f"{name}_{tg:g}_{arm}"
@@ -482,6 +535,21 @@ def main():
                     c, pv = chance_p_value(int(sum(ws)), len(ws), far, rules.preictal_start_s - rules.sph_s)
                     lines.append(f"| {DISPLAY[m]} | {arm} | ≤ {tg:g} | "
                                  f"{int(sum(ws))}/{len(ws)} ({np.mean(ws):.2f}) | {far:.2f} | {c:.3f} | {pv:.3g} |")
+    if args.movement_gate:
+        after = [r for r in rows_out if int(r["k"]) >= 1]
+        gi = [num(r, "gated_share_interictal") for r in after if not np.isnan(num(r, "gated_share_interictal"))]
+        gp = [num(r, "gated_share_preictal") for r in after if not np.isnan(num(r, "gated_share_preictal"))]
+        no_level = sum(np.isnan(num(r, "gate_level")) for r in after)
+        lines += ["", "## v1.34 movement gate, over steps after at least one learned seizure", "",
+                  f"Share of time gated (no alarm possible): normal EEG {np.mean(gi):.1%} (mean over {len(gi)} steps), "
+                  f"30 min before seizures {np.mean(gp):.1%} ({len(gp)} steps). Steps without enough movement data "
+                  f"for a gate level (no gating): {no_level} of {len(after)}. The arms fast_gate and fast_gate_recal "
+                  "are in the arms table above." if gi else "No step had a gate level."]
+    if args.extra == "ecg":
+        ep = [num(r, "ecg_present_test") for r in rows_out if not np.isnan(num(r, "ecg_present_test"))]
+        if ep:
+            lines += ["", f"v1.34 ECG features: 5-minute heart-rate features present in {np.mean(ep):.0%} of scored "
+                          f"windows (mean over {len(ep)} steps)."]
     if args.recipes:
         from scipy.stats import wilcoxon
         lines += ["", "## v1.23 recipes: paired AUROC against the current blend, by learning stage", "",

@@ -171,6 +171,7 @@ preictal_classifier_v2/
 │   ├── run_seizeit2_d21.py   # D2.1 lockbox runner (refuses without tag freeze-d2.1)
 │   ├── explain_seizeit2.py   # What the model relies on (SeizeIT2 development patients only)
 │   ├── seizeit2_full_view.py # One seizure on one page, in µV: EEG, bands, spectrograms, risk, drivers
+│   ├── plot_day_in_life.py   # 24 h of one patient's risk, alarms and seizures (frozen design)
 │   └── audit_annotations_artifacts.py  # Annotation and artifact audit (development patients only)
 ├── src/preictal/             # Installable Python package
 │   ├── data/                 # loaders.py, harmonize.py, labels.py
@@ -225,7 +226,7 @@ Window level performance is measured by AUROC (preictal vs interictal) and a thr
 
 ## Tests
 
-200 automated tests run with `python -m pytest -q` from the repository root (about 5 seconds). They cover:
+215 automated tests run with `python -m pytest -q` from the repository root (about 5 seconds). They cover:
 
 * EDF reading and channel harmonization;
 * labeling rules and timelines;
@@ -238,6 +239,7 @@ Window level performance is measured by AUROC (preictal vs interictal) and a thr
 * the SeizeIT2 adapter;
 * the D2 improvement round: alternative labels (preictal length, windows that straddle two states), PPV/NPV and confusion counts, and the causal infra-slow features;
 * the annotation and artifact audit: runs, artifact flags, the backward-only "recent artifact" rule and the onset check.
+* v3 heart-rate features and movement gating: beat detection on synthetic ECG (either polarity, sudden rate changes), that nothing after a window's end is used, missing-data rules, the movement index, the gate and its threshold search, and the extraction script end to end.
 
 Long verification runs have their own scripts and write their evidence to `results/`. The README itself is checked by `scripts/check_readme.py` (VT-20).
 

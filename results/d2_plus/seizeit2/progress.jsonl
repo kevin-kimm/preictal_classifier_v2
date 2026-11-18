@@ -285,3 +285,17 @@
 {"arm": "per_channel_slow", "subject": "seizeit2:sub-112", "seed": 1, "alarms": false, "seizures": 7, "folds": 7, "auroc": 0.7609765730666725, "minutes": 1.67}
 {"arm": "per_channel_slow", "subject": "seizeit2:sub-113", "seed": 0, "alarms": false, "seizures": 9, "folds": 9, "auroc": 0.7840151361877006, "minutes": 2.88}
 {"arm": "per_channel_slow", "subject": "seizeit2:sub-113", "seed": 1, "alarms": false, "seizures": 9, "folds": 9, "auroc": 0.7802965559101177, "minutes": 2.55}
+{"arm": "frozen", "subject": "seizeit2:sub-001", "seed": 0, "alarms": true, "seizures": 4, "folds": 4, "auroc": 0.6596394259444534, "minutes": 3.04}
+{"arm": "frozen", "subject": "seizeit2:sub-002", "seed": 0, "alarms": true, "seizures": 14, "folds": 14, "auroc": 0.7948839506446175, "minutes": 9.88}
+{"arm": "frozen", "subject": "seizeit2:sub-005", "seed": 0, "alarms": true, "seizures": 2, "folds": 1, "auroc": 0.34975766783260487, "minutes": 0.6}
+{"arm": "frozen", "subject": "seizeit2:sub-029", "seed": 0, "alarms": true, "seizures": 4, "folds": 4, "auroc": 0.6238111931002193, "minutes": 2.77}
+{"arm": "frozen", "subject": "seizeit2:sub-034", "seed": 0, "alarms": true, "seizures": 23, "folds": 23, "auroc": 0.8679866594156666, "minutes": 16.92}
+{"arm": "frozen", "subject": "seizeit2:sub-053", "seed": 0, "alarms": true, "seizures": 2, "folds": 1, "auroc": 0.4380219938437673, "minutes": 4.31}
+{"arm": "frozen", "subject": "seizeit2:sub-065", "seed": 0, "alarms": true, "seizures": 2, "folds": 1, "auroc": 0.8496953718516889, "minutes": 0.51}
+{"arm": "frozen", "subject": "seizeit2:sub-073", "seed": 0, "alarms": true, "seizures": 47, "folds": 47, "auroc": 0.8227544504999094, "minutes": 42.03}
+{"arm": "frozen", "subject": "seizeit2:sub-074", "seed": 0, "alarms": true, "seizures": 9, "folds": 9, "auroc": 0.6268493282450693, "minutes": 7.53}
+{"arm": "frozen", "subject": "seizeit2:sub-086", "seed": 0, "alarms": true, "seizures": 3, "folds": 2, "auroc": 0.47196432860080473, "minutes": 1.59}
+{"arm": "frozen", "subject": "seizeit2:sub-100", "seed": 0, "alarms": true, "seizures": 2, "folds": 2, "auroc": 0.6935730814827592, "minutes": 1.62}
+{"arm": "frozen", "subject": "seizeit2:sub-103", "seed": 0, "alarms": true, "seizures": 10, "folds": 10, "auroc": 0.6865053887341108, "minutes": 7.35}
+{"arm": "frozen", "subject": "seizeit2:sub-112", "seed": 0, "alarms": true, "seizures": 7, "folds": 7, "auroc": 0.7540417393818004, "minutes": 4.74}
+{"arm": "frozen", "subject": "seizeit2:sub-113", "seed": 0, "alarms": true, "seizures": 9, "folds": 9, "auroc": 0.7318840820967766, "minutes": 6.63}

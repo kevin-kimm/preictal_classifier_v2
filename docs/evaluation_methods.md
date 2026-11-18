@@ -2,7 +2,7 @@
 
 | Doc | Version | Written |
 |---|---|---|---|
-| EVM-001 | 1.33 | v1.0 before any model was trained; v1.1 and v1.2 after D1, before any D2 result / v1.3 after a one seed D2 preview / v1.4 after the full D2 run / v1.5 after the personalized variants / v1.6 while the v1.5 test was running, before any v1.6 result / v1.7 before the lockbox audit / v1.8 and v1.9 after it / v1.10 before the final development round / v1.11 before splitting SeizeIT2 / v1.12 during the final development round / v1.13 freezes the design / v1.14 ... / v1.15 adds the sensitivity analysis and SeizeIT2 adapter details / v1.16 the dry run and lockbox commands / v1.17 fixes the lockbox protocol before the lockbox is opened / v1.18 records the lockbox AUROC result and changes the alarm part before any alarm result was seen / v1.19 adds the continuous personalization simulation before running it / v1.20 starts v3 development with adaptive thresholds / v1.21 records that result and adds the false alarm breakdown / v1.22 adopts the v3 scope and adds the first Phase A experiment / v1.23 records its result, a recorded deviation, and Phase A experiment 2 / v1.24 records experiment 2's result and a Phase B secondary question / v1.25 adds the D2 improvement round after the D1 feedback, before any of its results / v1.26 adds two challengers before any challenger result / v1.27 sets the challengers' seeds and run order from the measured run time, before any challenger result / v1.28 defers the unfinished per-patient-length challenger and fixes the D2.1 decision and lockbox protocol before the last challenger's result / v1.29 records the `slow` result and runs the combination step / v1.30 records the D2.1 choice and its lockbox AUROC result / v1.31 records D2.1's lockbox alarm result and the model-explanation figures / v1.32 adds the annotation and artifact audit before running it / v1.33 records its result and the development alarm and warning-window results (see Section 13) |
+| EVM-001 | 1.34 | v1.0 before any model was trained; v1.1 and v1.2 after D1, before any D2 result / v1.3 after a one seed D2 preview / v1.4 after the full D2 run / v1.5 after the personalized variants / v1.6 while the v1.5 test was running, before any v1.6 result / v1.7 before the lockbox audit / v1.8 and v1.9 after it / v1.10 before the final development round / v1.11 before splitting SeizeIT2 / v1.12 during the final development round / v1.13 freezes the design / v1.14 ... / v1.15 adds the sensitivity analysis and SeizeIT2 adapter details / v1.16 the dry run and lockbox commands / v1.17 fixes the lockbox protocol before the lockbox is opened / v1.18 records the lockbox AUROC result and changes the alarm part before any alarm result was seen / v1.19 adds the continuous personalization simulation before running it / v1.20 starts v3 development with adaptive thresholds / v1.21 records that result and adds the false alarm breakdown / v1.22 adopts the v3 scope and adds the first Phase A experiment / v1.23 records its result, a recorded deviation, and Phase A experiment 2 / v1.24 records experiment 2's result and a Phase B secondary question / v1.25 adds the D2 improvement round after the D1 feedback, before any of its results / v1.26 adds two challengers before any challenger result / v1.27 sets the challengers' seeds and run order from the measured run time, before any challenger result / v1.28 defers the unfinished per-patient-length challenger and fixes the D2.1 decision and lockbox protocol before the last challenger's result / v1.29 records the `slow` result and runs the combination step / v1.30 records the D2.1 choice and its lockbox AUROC result / v1.31 records D2.1's lockbox alarm result and the model-explanation figures / v1.32 adds the annotation and artifact audit before running it / v1.33 records its result and the development alarm and warning-window results / v1.34 adds v3 Phase A experiments 3 (ECG) and 4 (movement gating) before running them (see Section 13) |
 
 This document fixes how models are trained, tuned and scored for Deliverables 1 and 2. It adds detail to the verification plan (tag `vtp-1.0`) and doesn't change any of its pass/fail criteria. It is committed before any model is trained so the Git history shows these choices came first. Anything changed after results are seen goes in the version history (Section 11).
 
@@ -500,6 +500,57 @@ After 5 or more learned seizures, `patient_only` scored 0.664 against 0.580 (9 o
 
 See Section 14, at the end of this document, after the version history.
 
+### 11.15 Phase A experiment 3: heart-rate features from the chest ECG (v1.34, written before it is run)
+
+**Question.** Does the wearer's heart rate help the learning device predict seizures? Heart rate often rises in the minutes before and at the start of focal seizures, and SeizeIT2 records a chest ECG alongside the behind-the-ear EEG. This is experiment 5 of the v3 scope (`docs/v3_scope.md`, Section 6); it is run third because it was asked for first after experiments 1 and 2.
+
+**Data.** The 25 SeizeIT2 development patients only. The 100 lockbox patients are Phase B's held-out patients and aren't read: the extraction script refuses them.
+
+**Features** (`src/preictal/features/ecg.py`, version `ecg-v1`; extracted by `scripts/extract_seizeit2_extra.py`). Every number for a window uses only ECG up to that window's end, and a beat counts only once the 0.27 s after it have been seen.
+
+* **Beats:** causal 5–20 Hz band-pass, squared first difference, 150 ms moving average; a beat is a local maximum at least 0.27 s after the previous one and above 30% of the median of the maxima of the 8 preceding seconds. This doesn't depend on the ECG's polarity.
+* **Intervals:** RR intervals of 0.27–2.0 s, within 25% of the median of the previous 9 kept intervals. Two intervals in a row that agree with each other start a new level, so a real rise in heart rate isn't discarded as artifact.
+* **Five features:** mean heart rate over the last 30 s and over the last 5 min, SDNN and RMSSD over the last 5 min, and log10 LF/HF (0.04–0.15 Hz over 0.15–0.4 Hz) of the 5-minute interval series resampled at 4 Hz.
+* **Missing values:** the 30 s feature needs clean intervals covering at least half of its 30 s, and the 5-minute features at least 80% of the 5 minutes. Runs without an ECG file (about 3%) are missing throughout. The model handles missing values natively.
+
+**Method.** The simulation of Section 11.9 with the current Phase A configuration (50% blend, `fast` as the primary schedule), seed 0: `python scripts/run_learning_curve.py --adaptive --arms --extra ecg --tag _ecg`. The five features are appended to every model's inputs, for the other patients and the wearer alike, and get the same 10 min context (mean and slope) and personal baseline as the EEG features (15 more columns). Nothing else changes. The run is paired step by step with `learning_curve_arms.csv`; `scripts/compare_v3_signals.py --experiment ecg` stops if the two runs didn't score exactly the same steps and test windows.
+
+**Decision rule, fixed in advance.** Over steps after at least one learned seizure where both are scored, ECG features are adopted if both hold:
+
+1. the learning device's AUROC is higher with them (Wilcoxon signed-rank, p < 0.05); and
+2. with them, under `fast` at the ≤ 5 setting, false alarms are at most 5 per 24 h and warnings beat chance (p < 0.05).
+
+Otherwise the device keeps EEG features only. Reported whatever the result: the never-learning model with and without ECG, the ≤ 1 setting, and ECG coverage (`results/seizeit2_dev/extra_signals_coverage.md`).
+
+**Known limits.** The patients were in hospital, mostly in bed, so their heart rate varies less than in daily life. Heart-rate changes that start at seizure onset can't help, because warnings must come at least 5 s before onset. 31 scored steps give limited power, which is why Phase B, with about four times the data, is the deciding test.
+
+### 11.16 Phase A experiment 4: movement gating of alarms (v1.34, written before it is run)
+
+**Question.** F3-02 found the learning device's false alarms about twice as likely in the wearer's most active 10% of time. Does stopping alarms while the wearer moves a lot cut false alarms enough to be worth the warnings it costs? This is experiment 2 of the v3 scope. It runs after experiment 3, on the model experiment 3 keeps.
+
+**Movement index** (`src/preictal/alarm/gating.py`, version `move-v1`). F3-02's definition, so the experiment tests the effect F3-02 found: for each window end, log10 of the standard deviation of the acceleration magnitude over the 5 minutes ending there, from the movement file's first three accelerometer channels. At least 60 s of accelerometer data are needed, otherwise it is missing.
+
+**Gate.**
+
+* **Level:** the 90th percentile of the movement index over the windows the device knows are normal EEG at that step (step 0: its calibration windows; later steps: the training interictal windows, at least 4 h before retraining). It needs at least 1 h of such windows with movement data; otherwise that step isn't gated. The level is fixed for the step.
+* **Effect:** where the index is above the level, no alarm can be raised and the persistence count starts over (the threshold is infinite there). Missing movement data never gates.
+
+**Arms,** all on the same models and scores (`python scripts/run_learning_curve.py --adaptive --arms --movement-gate --tag _gate`, plus `--extra ecg` if experiment 3 adopts it):
+
+* **`fast`:** the reference, unchanged. It must reproduce the reference run (`learning_curve_arms.csv`, or `learning_curve_ecg.csv` if ECG is adopted) exactly; `scripts/compare_v3_signals.py --experiment gate` stops otherwise.
+* **`fast_gate`:** `fast`'s thresholds, with the gate applied to alarms only. It shows what suppression alone does.
+* **`fast_gate_recal`:** the gate also applies whenever a threshold is chosen (the first one, from the inner folds, and every hourly recalibration), so the device aims for the same false-alarm target with the gate in place, which can lower its thresholds and recover warnings.
+
+**Decision rule, fixed in advance** (learning device, ≤ 5 setting, steps after at least one learned seizure). A gate arm qualifies if all hold:
+
+1. its false alarms are at most 5 per 24 h and its warnings beat chance (p < 0.05);
+2. it warns at most 5 percentage points fewer seizures than `fast` (the bar of Section 11.12); and
+3. either its false alarms are at least 10% lower than `fast`'s, or it warns more seizures than `fast` with no more false alarms.
+
+If both arms qualify, the one warning more seizures is adopted (then the one with fewer false alarms). If neither does, no gate is adopted. Reported whatever the result: the ≤ 1 setting, how many seizures `fast` warned that the gate lost, and the share of time gated, in normal EEG and in the 30 minutes before seizures.
+
+Experiments 3 and 4 add more comparisons on the same 25 patients; Phase B tests the final configuration once.
+
 ## 12. Lockbox: SeizeIT2 (added in v1.7)
 
 SeizeIT2 v1.1.0 (OpenNeuro ds005873, CC0 licence) was downloaded on 2026-09-28 into `data/raw/seizeit2_v1.1.0/`: 24,877 files, 117.2 GiB. It has 125 patients with focal epilepsy, behind-the-ear EEG and other wearable signals. It is kept sealed until the final design is frozen, so it can give one unbiased test of that design.
@@ -566,6 +617,7 @@ SeizeIT2 v1.1.0 (OpenNeuro ds005873, CC0 licence) was downloaded on 2026-09-28 i
 | 1.31 | 2026-10-31 | D2.1's lockbox alarm part (Section 14.12, item 3; same 20 patients): 33/78 seizures warned (42%) at 6.26 false alarms per 24 h, against the frozen design's 30/78 (38%) at 5.83; similar, and as for its AUROC, no change to the final design. Development-only figures of the EEG and of what the model relies on (Section 14.15), characterization only |
 | 1.32 | 2026-11-01 | Before it is run: an annotation and artifact audit of the development patients (Section 14.16), with its definitions and reading rules fixed; characterization only |
 | 1.33 | 2026-11-01 | Results of the audit (Section 14.16) and of the development alarm, PPV and warning-window analyses (Section 14.4), frozen design, seed 0 (Section 14.17). By the rules fixed in v1.32: no evidence that EEG just before the onset drives the result, no label confound, and an artifact gate worth testing on SeizeIT2 (false-alarm lift 1.5) but not on CHB-MIT and Siena (1.2). Nothing is adopted |
+| 1.34 | 2026-11-17 | Before they are run: v3 Phase A experiment 3, heart-rate features from SeizeIT2's chest ECG (Section 11.15), and experiment 4, movement gating of alarms (Section 11.16), each with its decision rule; development patients only. No earlier result changes |
 
 ## 14. D2 improvement round (v1.25, 2026-10-26), written before any of its results
 

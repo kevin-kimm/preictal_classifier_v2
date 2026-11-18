@@ -8,6 +8,8 @@ v3 is a personalized, adaptive algorithm (`docs/v3_scope.md`). It was developed 
 | Threshold schedules (Phase A, experiment 1) | v1.22 and v1.23, Section 11.12 | By the rule: `adaptive` kept; recorded deviation: `fast` to Phase B | `results/seizeit2_dev/learning_curve_arms.md` |
 | Learning recipes (Phase A, experiment 2) | v1.23 and v1.24, Section 11.13 | 50% blend kept; patient-only becomes a Phase B secondary question | `results/seizeit2_dev/learning_curve_recipes.md` |
 | False-alarm breakdown | v1.21, Section 11.11 | Reported | `results/seizeit2_dev/false_alarm_breakdown.md`, `alarm_log_breakdown.csv` |
+| Heart-rate features from the chest ECG (Phase A experiment 3) | v1.34, Section 11.15 | Pre-registered, not yet run | `results/seizeit2_dev/v3_signals_ecg.md` (when run) |
+| Movement gating of alarms (Phase A experiment 4) | v1.34, Section 11.16 | Pre-registered, not yet run | `results/seizeit2_dev/v3_signals_gate.md` (when run) |
 
 ## Findings
 

@@ -1,0 +1,14 @@
+{"part": "auroc", "subject": "seizeit2:sub-001", "seed": 0, "seizures": 4, "folds": 4, "d21": 0.6813904825995396}
+{"part": "auroc", "subject": "seizeit2:sub-002", "seed": 0, "seizures": 14, "folds": 14, "d21": 0.8245640444817905}
+{"part": "auroc", "subject": "seizeit2:sub-005", "seed": 0, "seizures": 2, "folds": 1, "d21": 0.4754603117135518}
+{"part": "auroc", "subject": "seizeit2:sub-029", "seed": 0, "seizures": 4, "folds": 4, "d21": 0.6601458462573543}
+{"part": "auroc", "subject": "seizeit2:sub-034", "seed": 0, "seizures": 23, "folds": 23, "d21": 0.8732935681369718}
+{"part": "auroc", "subject": "seizeit2:sub-053", "seed": 0, "seizures": 2, "folds": 1, "d21": 0.6571644870599519}
+{"part": "auroc", "subject": "seizeit2:sub-065", "seed": 0, "seizures": 2, "folds": 1, "d21": 0.8536756000199334}
+{"part": "auroc", "subject": "seizeit2:sub-073", "seed": 0, "seizures": 47, "folds": 47, "d21": 0.82105911869654}
+{"part": "auroc", "subject": "seizeit2:sub-074", "seed": 0, "seizures": 9, "folds": 9, "d21": 0.6664557059542116}
+{"part": "auroc", "subject": "seizeit2:sub-086", "seed": 0, "seizures": 3, "folds": 2, "d21": 0.6927099119436637}
+{"part": "auroc", "subject": "seizeit2:sub-100", "seed": 0, "seizures": 2, "folds": 2, "d21": 0.698237154320638}
+{"part": "auroc", "subject": "seizeit2:sub-103", "seed": 0, "seizures": 10, "folds": 10, "d21": 0.6725792113321429}
+{"part": "auroc", "subject": "seizeit2:sub-112", "seed": 0, "seizures": 7, "folds": 7, "d21": 0.7728933854843819}
+{"part": "auroc", "subject": "seizeit2:sub-113", "seed": 0, "seizures": 9, "folds": 9, "d21": 0.7840151361877006}

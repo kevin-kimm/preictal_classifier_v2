@@ -1,6 +1,6 @@
 # D2 improvement round: challengers to the frozen design (chbmit_siena)
 
-Generated 2026-10-29T23:40:10 · docs/evaluation_methods.md v1.25, Section 14.2. Every arm is scored on the same test windows with the frozen labels. Adoption rule (Section 14.3): mean AUROC at least 0.01 above the frozen design on the pooled development patients, and higher in more than half of them.
+Generated 2026-11-01T01:21:18 · docs/evaluation_methods.md v1.25, Section 14.2. Every arm is scored on the same test windows with the frozen labels. Adoption rule (Section 14.3): mean AUROC at least 0.01 above the frozen design on the pooled development patients, and higher in more than half of them.
 
 | Arm | Patients | Seeds | Mean AUROC | 95% CI | Change vs frozen | Higher than frozen in | Wilcoxon p |
 |---|---|---|---|---|---|---|---|
