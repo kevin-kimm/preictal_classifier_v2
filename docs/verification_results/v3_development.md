@@ -8,8 +8,8 @@ v3 is a personalized, adaptive algorithm (`docs/v3_scope.md`). It was developed 
 | Threshold schedules (Phase A, experiment 1) | v1.22 and v1.23, Section 11.12 | By the rule: `adaptive` kept; recorded deviation: `fast` to Phase B | `results/seizeit2_dev/learning_curve_arms.md` |
 | Learning recipes (Phase A, experiment 2) | v1.23 and v1.24, Section 11.13 | 50% blend kept; patient-only becomes a Phase B secondary question | `results/seizeit2_dev/learning_curve_recipes.md` |
 | False-alarm breakdown | v1.21, Section 11.11 | Reported | `results/seizeit2_dev/false_alarm_breakdown.md`, `alarm_log_breakdown.csv` |
-| Heart-rate features from the chest ECG (Phase A experiment 3) | v1.34, Section 11.15 | Pre-registered, not yet run | `results/seizeit2_dev/v3_signals_ecg.md` (when run) |
-| Movement gating of alarms (Phase A experiment 4) | v1.34, Section 11.16 | Pre-registered, not yet run | `results/seizeit2_dev/v3_signals_gate.md` (when run) |
+| Heart-rate features from the chest ECG (Phase A experiment 3) | v1.34, Section 11.15 | By the rule: not adopted (EEG features only) | `results/seizeit2_dev/v3_signals_ecg.md`, `learning_curve_ecg.md`, `extra_signals_coverage.md` |
+| Movement gating of alarms (Phase A experiment 4) | v1.34, Section 11.16 | By the rule: no gate adopted | `results/seizeit2_dev/v3_signals_gate.md`, `learning_curve_gate.md` |
 
 ## Findings
 
@@ -36,3 +36,30 @@ A plausible reading: a model trained on one person's few hours ranks windows wit
 
 By the pre-set rule the 50% blend is kept. Because the AUROC trend favors per-patient models with more seizures, but 28 steps can't settle it, the comparison is pre-registered as a Phase B secondary question, where 100 patients give about four times the data.
 
+**F3-05. Heart rate from the chest ECG adds nothing measurable; the device keeps EEG features only.** Five heart-rate features (heart rate over 30 s and 5 min, SDNN, RMSSD and LF/HF over 5 min) were extracted causally from all 538 development recordings (1.74 million windows). The 5-minute features were present in 87% of scored windows, so this isn't a missing-data result. Added to every model's inputs, with the same context and personal baseline as the EEG features:
+
+* **AUROC.** The learning device scored 0.604 with ECG against 0.606 without it, over the same 31 steps, higher in 18 of 31 (Wilcoxon p = 0.85). The never-learning model: 0.472 against 0.454 (p = 0.84).
+* **Alarms** (`fast` schedule). At ≤ 5, ECG warned 28 of 95 seizures at 4.59 false alarms per 24 h, against 27 at 4.77 without it. At ≤ 1: 20 at 2.74 against 17 at 2.47. Differences of one to three seizures are within noise on 95.
+
+By the pre-set rule, which requires a significant AUROC gain, ECG features aren't adopted. Possible reasons, as listed in v1.34 before the run: the patients were in hospital and mostly in bed, heart-rate changes that start at onset can't count as warnings, and 31 scored steps give limited power. Heart rate could still matter in daily life, which these data can't show.
+
+**F3-06. Movement gating cost about as many warnings as false alarms; no gate is adopted.** As the rule requires, the gate was tested on the model experiment 3 kept (EEG features only). Its `fast` arm reproduced `learning_curve_arms.csv` exactly at every step.
+
+| Arm | Target | Seizures warned | False alarms / 24 h | Chance | Seizures lost vs `fast` |
+|---|---|---|---|---|---|
+| `fast` | ≤ 5 | 27/95 (28%) | 4.77 | 0.094 | – |
+| `fast_gate` | ≤ 5 | 24/95 (25%) | 4.59 | 0.091 | 3 |
+| `fast_gate_recal` | ≤ 5 | 24/95 (25%) | 5.83 | 0.114 | 3 |
+| `fast` | ≤ 1 | 17/95 (18%) | 2.47 | 0.050 | – |
+| `fast_gate` | ≤ 1 | 14/95 (15%) | 2.30 | 0.047 | 3 |
+| `fast_gate_recal` | ≤ 1 | 14/95 (15%) | 2.83 | 0.057 | 3 |
+
+* **Why it didn't help.** The gate blocked 12.0% of normal EEG and 11.2% of the 30 minutes before seizures (means over steps): movement was about as common before seizures as at other times. So it removed warnings at nearly the same rate as false alarms. 9 of 103 steps had too little movement data to set a gate level and weren't gated.
+* **Smaller than F3-02 suggested.** F3-02 put an upper bound of about a fifth on the false alarms gating could remove; the gate removed 4%. One possible reason, not tested: a blocked alarm may only be delayed, firing once movement stops if the risk is still high. Checking this needs a rerun with alarm logging for the gated arms.
+* **Re-tuning with the gate backfired.** Choosing thresholds with the gate in place lowered them, and false alarms rose above target on new data (5.83 per 24 h), another sign of the threshold drift seen in F3-02 and F3-03.
+
+By the pre-set rule, neither gate arm qualifies (`fast_gate` cut false alarms by 4%, not the required 10%; `fast_gate_recal` missed the target), so no gate is adopted.
+
+*Record:* a second gate run on the ECG model (`learning_curve_gate_ecg.md`) was made in parallel, before experiment 3 was decided, so as not to wait for it. Because ECG wasn't adopted, it plays no part in any decision. Its `fast` arm reproduced `learning_curve_ecg.csv` exactly.
+
+**Phase A configuration after experiments 3 and 4:** unchanged. EEG features only, the 50% blend, the `fast` threshold schedule and no movement gate. Neither of the wearable's extra signals helped in the form tested.
