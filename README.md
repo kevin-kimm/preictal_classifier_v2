@@ -3,7 +3,7 @@
 Cross patient seizure forecasting from scalp EEG. The software watches a continuous EEG signal and warns the user when a seizure is likely to begin within the next 30 minutes, at least 5 seconds before onset.
 
 
-**Status:** Deliverable 2 results complete (report in progress) · **Predecessor:** [preictal_classifier (AuraSense v1)](https://github.com/kevin-kimm/preictal_classifier)
+**Status:** Deliverable 3 in progress: replay interface built; its alarms match the reported evaluation exactly for CHB-MIT, Siena and SeizeIT2 (VT-21 partly done: TUSZ to come) · **Predecessor:** [preictal_classifier (AuraSense v1)](https://github.com/kevin-kimm/preictal_classifier)
 
 ## Overview
 
@@ -180,7 +180,7 @@ preictal_classifier_v2/
 │   ├── alarm/                # alarm.py
 │   ├── evaluation/           # lopo.py, metrics.py, d2_plus.py, audit.py
 │   ├── live/                 # cyton.py
-│   └── ui/                   # app.py
+│   └── ui/                   # app.py (interface), replay_data.py (saved scores, alarms, raw EEG)
 ├── tests/                    # Automated verification tests (pytest)
 ├── pyproject.toml
 ├── requirements.txt
@@ -200,6 +200,24 @@ pip install -e .
 
 `pip install -e .` installs the `preictal` package in editable mode, so scripts, notebooks and tests all import the same code from `src/preictal/`.
 
+## Replay interface (Deliverable 3)
+
+A local desktop app (PySide6 and pyqtgraph) that replays the frozen design on CHB-MIT, Siena and SeizeIT2 development patients:
+
+```bash
+python -m preictal.ui.app
+python -m preictal.ui.app --dataset seizeit2 --patient sub-034
+python -m preictal.ui.app --dataset chbmit --patient chb20 --at "day 2 03:50:00" --window 1:30:00
+```
+
+* **What it shows:** the whole recording at the top (drag the blue band to zoom); the risk score (every 5 s and the 3-minute average the alarm logic uses), the alarm threshold, alarms, annotated seizure onsets and the 30-minute warning window; and the EEG in µV for the 30 s window that produced the risk at the cursor. Tables list every alarm, with its time and warning time, and every seizure, warned or not. Click a row to jump there.
+* **Where the risk comes from:** the frozen design's saved out-of-sample scores (`results/d2_plus/<dataset>/scores/`). Thresholds and alarms are recomputed with the evaluation's own rules, so every alarm shown is one the reported results counted. `scripts/check_replay.py` checks this fold by fold (VT-21).
+* **Where the EEG comes from:** `data/raw`, read through the same harmonization as the features. Without the raw data, the risk and alarms are still shown.
+* **Clock:** CHB-MIT and Siena show the recording's clock time ("day 2 03:58:27"). SeizeIT2 clock times are anonymized, so it shows the time elapsed since the patient's first recording.
+* **Live view** hides everything after the cursor, as a device would see it. **Play** moves the cursor at 1× to 1200×. Keys: space plays or pauses, ←/→ jump between alarms, ↑/↓ between seizures.
+* **Lockbox tab:** the per-patient results of the sealed SeizeIT2 test.
+* **Evidence:** "Save snapshot + alarm log" writes a screenshot and the alarm log to `results/d3/replay/`. `scripts/replay_evidence.py` does this for one patient per dataset.
+
 ## Pipeline
 
 | Stage | Code | Status |
@@ -214,7 +232,7 @@ pip install -e .
 | 8. SeizeIT2 adapter and lockbox | `src/preictal/data/seizeit2.py`, `scripts/extract_seizeit2.py`, `scripts/run_seizeit2.py` | Done (final test reported) |
 | 9. Continuous-personalization simulation | `src/preictal/evaluation/learning_curve.py`, `scripts/run_learning_curve.py` | Done |
 | 10. Improvement round and model explanation | `scripts/run_d2_plus.py`, `scripts/d2_plus_alarms.py`, `scripts/run_seizeit2_d21.py`, `scripts/plot_seizeit2_leadup.py`, `scripts/explain_seizeit2.py` | Done (D2.1 not confirmed) |
-| 11. Replay and live interface | `scripts/cyton_check.py` (connection check); interface to come | D3 |
+| 11. Replay and live interface | `src/preictal/ui/`, `scripts/check_replay.py`, `scripts/replay_evidence.py`; `scripts/cyton_check.py` (connection check) | Replay done (alarms match the evaluation for all 36 patients with saved scores); TUSZ replay and live Cyton to come |
 
 Tunable parameters, including the preictal window, sampling rate, alarm refractory period and random seeds, are read from `configs/default.yaml`. Parameters fixed by the verification plan are marked there.
 
@@ -226,7 +244,7 @@ Window level performance is measured by AUROC (preictal vs interictal) and a thr
 
 ## Tests
 
-216 automated tests run with `python -m pytest -q` from the repository root (about 5 seconds). They cover:
+225 automated tests run with `python -m pytest -q` from the repository root (about 5 seconds). They cover:
 
 * EDF reading and channel harmonization;
 * labeling rules and timelines;
@@ -240,6 +258,7 @@ Window level performance is measured by AUROC (preictal vs interictal) and a thr
 * the D2 improvement round: alternative labels (preictal length, windows that straddle two states), PPV/NPV and confusion counts, and the causal infra-slow features;
 * the annotation and artifact audit: runs, artifact flags, the backward-only "recent artifact" rule and the onset check.
 * v3 heart-rate features and movement gating: beat detection on synthetic ECG (either polarity, sudden rate changes), that nothing after a window's end is used, missing-data rules, the movement index, the gate and its threshold search, and the extraction script end to end.
+* the replay interface (VT-21): thresholds and alarms identical to the reported evaluation's code on synthetic and saved scores, EEG placed and read at the right moment in µV (CHB-MIT clock placement, SeizeIT2 back to back with resampling), and the interface opening off screen.
 
 Long verification runs have their own scripts and write their evidence to `results/`. The README itself is checked by `scripts/check_readme.py` (VT-20).
 
@@ -250,7 +269,7 @@ Long verification runs have their own scripts and write their evidence to `resul
 | 1. Rebuild and first evaluation | [`docs/verification_results/D1.md`](docs/verification_results/D1.md) | VT-01 to VT-14 complete (VT-13 failed) |
 | 2. Final prototype with alarm logic | [`docs/verification_results/D2.md`](docs/verification_results/D2.md) | VT-15 and VT-17 failed, VT-16 passed; patient-specific test reported |
 | 2. Improvement round after the D1 feedback | [`docs/d1_feedback_responses.md`](docs/d1_feedback_responses.md), `results/d2_plus/`, `results/lockbox/d21_*` | Done: D2.1 not confirmed on the lockbox; frozen design stays final (evaluation methods v1.25–v1.33, Section 14; F2-19 to F2-23) |
-| 3. Interface and live Cyton test | `docs/verification_results/D3.md` | Not started |
+| 3. Interface and live Cyton test | [`docs/verification_results/D3.md`](docs/verification_results/D3.md) | VT-21 partly done: alarms match for CHB-MIT, Siena and SeizeIT2 (454 of 454 folds), TUSZ to come; VT-22 to VT-26 not started |
 
 ### Current model metrics
 
@@ -333,9 +352,10 @@ A planned sensitivity analysis with a 1-hour gap for normal EEG lowered the froz
 | 2 | README | 15% | Checked by `scripts/check_readme.py` (VT-20) |
 | 2 | Annotation and artifact audit (added): late onsets, unannotated seizures, artifacts and false alarms | – | Done: annotations hold up; artifact gate worth testing on the wearable ([evaluation methods](docs/evaluation_methods.md) v1.32–v1.33, Sections 14.16–14.17; F2-22, F2-23) |
 | 2 | Improvement round after the D1 feedback (added): preictal length, infra-slow and per-channel features, PPV/NPV, model explanation | – | Done: D2.1 not confirmed on new patients ([evaluation methods](docs/evaluation_methods.md) v1.25–v1.33, Section 14; [responses](docs/d1_feedback_responses.md)); unsupervised test and interictal-gap runs still to run |
-| 3 (20%) | Local interface showing dataset replay and alarms | 10% | Not started |
-| 3 | Real-time Cyton acquisition, live baseline, seizure-free recording | – | Not started |
+| 3 (20%) | Local interface showing dataset EEG, risk, threshold and alarms with times and warning times | 5% | Replay of CHB-MIT, Siena and SeizeIT2 built; alarms match the evaluation; TUSZ to come |
+| 3 | Results on untested data: SeizeIT2 lockbox per patient | 5% | Run in D2; shown per patient in the interface's lockbox tab |
 | 3 | Analysis report compared with D1 and D2 | 10% | Not started |
+| 3 | Real-time Cyton acquisition, live baseline, seizure-free recording (nice to have) | – | Not started |
 
 ## Known limitations
 

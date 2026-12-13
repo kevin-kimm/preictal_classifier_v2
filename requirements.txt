@@ -6,6 +6,8 @@ pyyaml
 scikit-learn
 matplotlib
 pytest
+PySide6       # replay interface (Deliverable 3)
+pyqtgraph
 
 # Added when those modules are written:
 # torch        model training (Apple Silicon GPU via MPS)

@@ -1,0 +1,7 @@
+timeline,alarm_time_s,alarm_time,kind,fold,threshold,seizure_onset_s,warning_time_min
+chbmit|chb20,99896.0,day 2 03:44:56,true,0,0.353353,100707.0,13.52
+chbmit|chb20,115425.0,day 2 08:03:45,early,4,0.178178,,
+chbmit|chb20,117225.0,day 2 08:33:45,true,4,0.178178,117266.0,0.68
+chbmit|chb20,264349.0,day 4 01:25:49,false,4,0.178178,,
+chbmit|chb20,266151.0,day 4 01:55:51,false,4,0.178178,,
+chbmit|chb20,267951.0,day 4 02:25:51,false,4,0.178178,,
