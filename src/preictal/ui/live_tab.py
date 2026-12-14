@@ -22,7 +22,7 @@ from pyqtgraph.Qt import QtCore, QtGui, QtWidgets
 from ..config import REPO
 from ..live import engine as E
 
-MODES = ["General (other people only)", "Personalized (learns this person's earlier seizures)"]
+MODES = ["General", "Personalized"]
 
 
 class _Trainer(QtCore.QThread):
@@ -127,7 +127,8 @@ class LiveTab(QtWidgets.QWidget):
         self.file_box = QtWidgets.QComboBox()
         self.file_box.setEditable(True)
         self.file_box.setInsertPolicy(QtWidgets.QComboBox.NoInsert)
-        self.file_box.setMinimumContentsLength(28)
+        self.file_box.setMinimumContentsLength(22)
+        self.file_box.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Fixed)
         self.file_box.setSizeAdjustPolicy(QtWidgets.QComboBox.AdjustToMinimumContentsLengthWithIcon)
         self.file_box.completer().setFilterMode(QtCore.Qt.MatchContains)
         self.file_box.completer().setCompletionMode(QtWidgets.QCompleter.PopupCompletion)
@@ -151,24 +152,23 @@ class LiveTab(QtWidgets.QWidget):
         self.mode_box.setToolTip("General: trained on other people only, as for a new wearer.\n"
                                  "Personalized: also learns from this person's seizures that happened at least 4 h "
                                  "before the recording (the frozen design, made causal). Trains once per recording.")
+        # two rows, so the tab fits a laptop screen: what to play, then how to play it
         for w, lab in ((self.ds_box, "Dataset"), (self.file_box, "Recording")):
             bar.addWidget(QtWidgets.QLabel(lab))
             bar.addWidget(w)
         bar.addWidget(self.sz_chk)
-        bar.addSpacing(8)
-        bar.addWidget(QtWidgets.QLabel("Model"))
-        bar.addWidget(self.mode_box)
-        bar.addSpacing(8)
-        bar.addWidget(QtWidgets.QLabel("Target"))
-        bar.addWidget(self.tg_box)
-        bar.addWidget(QtWidgets.QLabel("Speed"))
-        bar.addWidget(self.speed_box)
-        bar.addWidget(self.ff_chk)
-        bar.addStretch(1)
-        bar.addWidget(self.start_btn)
-        bar.addWidget(self.pause_btn)
-        bar.addWidget(self.stop_btn)
         outer.addLayout(bar)
+        bar2 = QtWidgets.QHBoxLayout()
+        for w, lab in ((self.mode_box, "Model"), (self.tg_box, "Target"), (self.speed_box, "Speed")):
+            bar2.addWidget(QtWidgets.QLabel(lab))
+            bar2.addWidget(w)
+            bar2.addSpacing(6)
+        bar2.addWidget(self.ff_chk)
+        bar2.addStretch(1)
+        bar2.addWidget(self.start_btn)
+        bar2.addWidget(self.pause_btn)
+        bar2.addWidget(self.stop_btn)
+        outer.addLayout(bar2)
 
         self.banner = QtWidgets.QLabel("Choose a recording and press Start.")
         self.banner.setAlignment(QtCore.Qt.AlignCenter)
