@@ -147,7 +147,7 @@ class ReplayTab(QtWidgets.QWidget):
         self.pt_box = QtWidgets.QComboBox()
         self.pt_box.setMinimumWidth(90)
         self.tg_box = QtWidgets.QComboBox()
-        self.tg_box.addItems(["≤ 5 false alarms / 24 h", "≤ 1 false alarm / 24 h"])
+        self.tg_box.addItems(["≤ 5 false alarms/day", "≤ 1 false alarm/day"])
         self.tl_box = QtWidgets.QComboBox()
         self.tl_box.setMinimumWidth(140)
         self.load_btn = QtWidgets.QPushButton("Load")
@@ -160,18 +160,20 @@ class ReplayTab(QtWidgets.QWidget):
             bar.addWidget(w)
         bar.addWidget(self.load_btn)
         bar.addStretch(1)
-        bar.addWidget(self.root_lbl)
         bar.addWidget(root_btn)
+        self.root_btn = root_btn
         outer.addLayout(bar)
 
         self.summary = QtWidgets.QLabel("Choose a patient and press Load.")
         self.summary.setStyleSheet(f"font-size:14px; color:{INK}")
+        self.summary.setWordWrap(True)
         self.status = QtWidgets.QLabel("")
         self.status.setStyleSheet("font-size:14px; padding:4px 8px; border-radius:4px; background:#eef1f4")
-        srow = QtWidgets.QHBoxLayout()
-        srow.addWidget(self.summary, 1)
-        srow.addWidget(self.status)
-        outer.addLayout(srow)
+        self.status.setWordWrap(True)
+        for w in (self.summary, self.status):
+            w.setSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Preferred)
+        outer.addWidget(self.summary)
+        outer.addWidget(self.status)
 
         split = QtWidgets.QSplitter(QtCore.Qt.Horizontal)
         left = QtWidgets.QSplitter(QtCore.Qt.Vertical)
@@ -211,9 +213,13 @@ class ReplayTab(QtWidgets.QWidget):
         self.scale_box = QtWidgets.QComboBox()
         self.scale_box.addItems(list(EEG_SCALES))
         self.scale_box.setCurrentIndex(1)
-        self.filter_chk = QtWidgets.QCheckBox("Display filter 0.5–45 Hz")
+        self.filter_chk = QtWidgets.QCheckBox("Filter 0.5–45 Hz")
+        self.filter_chk.setToolTip("Display only: band-pass filter the EEG traces. The model uses its own processing.")
         self.filter_chk.setChecked(True)
-        erow.addWidget(self.eeg_title, 1)
+        self.eeg_title.setWordWrap(True)
+        self.eeg_title.setSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Preferred)
+        ev.addWidget(self.eeg_title)
+        erow.addStretch(1)
         erow.addWidget(QtWidgets.QLabel("Length"))
         erow.addWidget(self.len_box)
         erow.addWidget(QtWidgets.QLabel("Spacing"))
@@ -250,10 +256,10 @@ class ReplayTab(QtWidgets.QWidget):
         rv.addWidget(legend)
         split.addWidget(left)
         split.addWidget(right)
-        right.setMinimumWidth(400)
+        right.setMinimumWidth(260)
         split.setStretchFactor(0, 1)
         split.setStretchFactor(1, 0)
-        split.setSizes([1100, 400])
+        split.setSizes([900, 340])
         outer.addWidget(split, 1)
 
         pbar = QtWidgets.QHBoxLayout()
@@ -261,10 +267,12 @@ class ReplayTab(QtWidgets.QWidget):
         self.speed_box = QtWidgets.QComboBox()
         self.speed_box.addItems(list(SPEEDS))
         self.speed_box.setCurrentIndex(2)
-        self.live_chk = QtWidgets.QCheckBox("Live view (hide the risk after the cursor)")
+        self.live_chk = QtWidgets.QCheckBox("Live view")
+        self.live_chk.setToolTip("Hide everything after the cursor, as a device would see it")
         prev_a, next_a = QtWidgets.QPushButton("◀ alarm"), QtWidgets.QPushButton("alarm ▶")
         prev_s, next_s = QtWidgets.QPushButton("◀ seizure"), QtWidgets.QPushButton("seizure ▶")
-        snap = QtWidgets.QPushButton("Save snapshot + alarm log")
+        snap = QtWidgets.QPushButton("Save snapshot")
+        snap.setToolTip("Save a screenshot and the alarm log to results/d3/replay/")
         self.time_lbl = QtWidgets.QLabel("")
         self.time_lbl.setStyleSheet("font-family: Menlo, monospace; font-size:13px")
         for w in (self.play_btn, QtWidgets.QLabel("Speed"), self.speed_box, prev_s, prev_a, next_a, next_s,
@@ -300,7 +308,8 @@ class ReplayTab(QtWidgets.QWidget):
 
     # ------------------------------------------------------------ loading
     def _show_root(self):
-        self.root_lbl.setText(f"EEG from {self.data_root}")
+        self.root_btn.setToolTip(f"EEG is read from {self.data_root}")
+        self.root_lbl.setText(str(self.data_root))
 
     def _choose_root(self):
         d = QtWidgets.QFileDialog.getExistingDirectory(self, "Folder holding the raw datasets (data/raw)",
@@ -308,6 +317,8 @@ class ReplayTab(QtWidgets.QWidget):
         if d:
             self.data_root = Path(d)
             self._show_root()
+            if getattr(self, "root_changed", None):
+                self.root_changed(self.data_root)
             if self.replay:
                 self._timeline_changed(self.tl_box.currentText())
 
@@ -750,16 +761,25 @@ class LockboxTab(QtWidgets.QWidget):
 
 
 class MainWindow(QtWidgets.QMainWindow):
-    def __init__(self, data_root=None):
+    def __init__(self, data_root=None, model_dir=None, live_kw=None):
         super().__init__()
-        self.setWindowTitle("preictal_classifier_v2 · replay interface (Deliverable 3)")
+        from .live_tab import LiveTab
+        self.setWindowTitle("preictal_classifier_v2 · interface (Deliverable 3)")
         tabs = QtWidgets.QTabWidget()
         self.replay = ReplayTab(data_root)
-        tabs.addTab(self.replay, "Replay")
+        self.live = LiveTab(data_root, model_dir, **(live_kw or {}))
+        tabs.addTab(self.replay, "Replay (frozen design)")
+        tabs.addTab(self.live, "Live stream")
         tabs.addTab(LockboxTab(), "Lockbox results (untested patients)")
+        self.replay.root_changed = self.live.set_data_root
         self.tabs = tabs
         self.setCentralWidget(tabs)
-        self.resize(1500, 950)
+        # fit the screen it opens on (a laptop screen is often ~1500 x 950 points with the menu bar and dock)
+        screen = QtGui.QGuiApplication.primaryScreen()
+        avail = screen.availableGeometry() if screen else QtCore.QRect(0, 0, 1500, 950)
+        w, h = min(1500, int(avail.width() * 0.95)), min(950, int(avail.height() * 0.92))
+        self.resize(w, h)
+        self.move(avail.x() + (avail.width() - w) // 2, avail.y() + (avail.height() - h) // 2)
 
 
 def main(argv=None):
@@ -771,12 +791,23 @@ def main(argv=None):
     ap.add_argument("--at", default=None, help="put the cursor here: h:mm:ss for SeizeIT2, e.g. 1:21:00; 'day 2 05:30:00' for CHB-MIT and Siena")
     ap.add_argument("--window", default=None, help="width of the risk view, e.g. 1:30:00 (default 2 h)")
     ap.add_argument("--live-view", action="store_true", help="hide the risk after the cursor")
-    ap.add_argument("--tab", choices=["replay", "lockbox"], default="replay")
+    ap.add_argument("--tab", choices=["replay", "live", "lockbox"], default="replay")
+    ap.add_argument("--stream", default=None, metavar="DATASET:RECORDING",
+                    help="live stream tab: e.g. tusz:aaaaaajy_s001_t000.edf (file name or path); starts at once")
+    ap.add_argument("--mode", choices=["general", "personalized"], default="general",
+                    help="live stream model: general (other people only) or personalized")
+    ap.add_argument("--speed", default="30×", help="live stream speed: 1× (real time), 5×, 10×, 30×, 60× or 120×")
+    ap.add_argument("--run-seconds", type=float, default=None, help=argparse.SUPPRESS)  # with --screenshot: play this far
+    ap.add_argument("--model-dir", type=Path, default=None, help=argparse.SUPPRESS)
+    ap.add_argument("--personal-dir", type=Path, default=None, help=argparse.SUPPRESS)      # tests
+    ap.add_argument("--features", type=Path, default=None, help=argparse.SUPPRESS)          # tests
+    ap.add_argument("--synthetic", action="store_true", help=argparse.SUPPRESS)             # tests
     ap.add_argument("--screenshot", type=Path, default=None, help="save a screenshot and exit (for the evidence)")
     args = ap.parse_args(argv)
 
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication(sys.argv[:1])
-    win = MainWindow(args.data_root)
+    win = MainWindow(args.data_root, args.model_dir,
+                     {"personal_dir": args.personal_dir, "features": args.features, "synthetic": args.synthetic})
     tab = win.replay
     if args.dataset:
         tab.select(DATASET_ARG[args.dataset], args.patient or tab.pt_box.itemText(0), args.target)
@@ -787,16 +818,40 @@ def main(argv=None):
             w = parse_time(args.window) if args.window else 7200.0
             tab.region.setRegion((t - 0.75 * w, t + 0.25 * w))
             tab.set_cursor(t)
-    if args.tab == "lockbox":
-        win.tabs.setCurrentIndex(1)
+    if args.stream:
+        from .live_tab import DATASETS as LIVE_DATASETS
+        ds, rec = args.stream.split(":", 1)
+        label = next(k for k, v in LIVE_DATASETS.items() if v[0] == ds)
+        win.live.ds_box.setCurrentText(label)
+        win.live.select_file(rec)
+        win.live.tg_box.setCurrentIndex(0 if args.target >= 5 else 1)
+        win.live.mode_box.setCurrentIndex(1 if args.mode == "personalized" else 0)
+        for i in range(win.live.speed_box.count()):
+            if win.live.speed_box.itemText(i).startswith(args.speed.replace("x", "×")):
+                win.live.speed_box.setCurrentIndex(i)
+                break
+        args.tab = "live"
+    win.tabs.setCurrentIndex({"replay": 0, "live": 1, "lockbox": 2}[args.tab])
     win.show()
+    if args.stream:
+        if args.screenshot:                                  # off screen: play synchronously, then capture
+            win.live.sync_training = True
+            win.live.start()
+            if win.live.eng:
+                win.live.timer.stop()
+                while not win.live.src.done and win.live.eng.elapsed_s < (args.run_seconds or 1e12):
+                    win.live.advance(min(5.0, (args.run_seconds or 1e12) - win.live.eng.elapsed_s))
+                if win.live.src.done:
+                    win.live.stop(finished=True)
+        else:
+            win.live.start()
     if args.screenshot:
         for _ in range(5):
             app.processEvents()
         args.screenshot.parent.mkdir(parents=True, exist_ok=True)
         win.grab().save(str(args.screenshot))
         print(f"Screenshot: {args.screenshot}")
-        if tab.replay:
+        if tab.replay and args.tab == "replay":
             tab.save_snapshot(args.screenshot)
         return 0
     return app.exec()

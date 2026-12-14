@@ -1,6 +1,6 @@
 # VT-20 README check
 
-Generated 2026-12-13T15:07:29 with `scripts/check_readme.py`.
+Generated 2026-12-13T20:26:22 with `scripts/check_readme.py`.
 
 **Result: PASS** (17 of 17 checks)
 
@@ -11,7 +11,7 @@ Generated 2026-12-13T15:07:29 with `scripts/check_readme.py`.
 | Section: Tests run | pass | `## Tests` |
 | Section: Verification metrics | pass | `## Verification and results` |
 | Section: Current model metrics | pass | `### Current model metrics` |
-| Test count matches pytest | pass | pytest collects 225; README must say "225 automated tests" |
+| Test count matches pytest | pass | pytest collects 237; README must say "237 automated tests" |
 | D1 cross-patient AUROC | pass | results file says 0.556 |
 | D2 cross-patient AUROC | pass | results file says 0.614 |
 | Patient-specific AUROC | pass | results file says 0.662 |

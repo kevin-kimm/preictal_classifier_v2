@@ -179,7 +179,7 @@ preictal_classifier_v2/
 │   ├── models/               # model.py, train.py
 │   ├── alarm/                # alarm.py
 │   ├── evaluation/           # lopo.py, metrics.py, d2_plus.py, audit.py
-│   ├── live/                 # cyton.py
+│   ├── live/                 # engine.py (streaming engine), cyton.py
 │   └── ui/                   # app.py (interface), replay_data.py (saved scores, alarms, raw EEG)
 ├── tests/                    # Automated verification tests (pytest)
 ├── pyproject.toml
@@ -216,7 +216,39 @@ python -m preictal.ui.app --dataset chbmit --patient chb20 --at "day 2 03:50:00"
 * **Clock:** CHB-MIT and Siena show the recording's clock time ("day 2 03:58:27"). SeizeIT2 clock times are anonymized, so it shows the time elapsed since the patient's first recording.
 * **Live view** hides everything after the cursor, as a device would see it. **Play** moves the cursor at 1× to 1200×. Keys: space plays or pauses, ←/→ jump between alarms, ↑/↓ between seizures.
 * **Lockbox tab:** the per-patient results of the sealed SeizeIT2 test.
-* **Evidence:** "Save snapshot + alarm log" writes a screenshot and the alarm log to `results/d3/replay/`. `scripts/replay_evidence.py` does this for one patient per dataset.
+* **Evidence:** "Save snapshot" writes a screenshot and the alarm log to `results/d3/replay/`. `scripts/replay_evidence.py` does this for one patient per dataset.
+
+### Live stream
+
+The **Live stream** tab plays a recording as if it were arriving from a headset. It works on TUSZ, CHB-MIT, Siena and SeizeIT2 development recordings. The EEG goes through the streaming engine (`src/preictal/live/engine.py`) 5 s at a time, using only what has arrived so far:
+
+1. The first 10 min set the **personal baseline** (REQ-R3). No alarms are evaluated during them.
+2. Each later window gets a risk score from the frozen design's features: feature set v2, 10 min context, scaled by the baseline.
+3. The frozen alarm logic decides when to warn. Annotated seizures appear when the playback reaches them, and each alarm is labeled once its outcome is known: a **warning** if a seizure starts 5 s to 30 min later, otherwise a **false alarm**.
+
+**The streaming model.** It's the frozen design's general part, trained on other people only, because a new wearer has no recorded seizures to personalize with. It is trained once on your computer (not in Git):
+
+```bash
+python scripts/train_stream_model.py --kind scalp       # CHB-MIT + Siena: streams CHB-MIT, Siena, TUSZ (and the Cyton later)
+python scripts/train_stream_model.py --kind wearable    # SeizeIT2 development patients only; the lockbox is never loaded
+```
+
+* **Out of sample:** patients are split into 5 groups, and a dataset patient is always streamed by a model that never saw them. Anyone outside the training set, such as a TUSZ patient, gets the full model.
+* **Thresholds:** chosen on training patients only, with their recordings scored the way a stream is, so the first 10 min of each recording are the baseline.
+* **Expected performance:** the general part is near chance on new people (D2), so most alarms on a new person will be false. The **Replay** tab is where the personalized design's real warnings can be seen.
+
+**Personalized mode** (the "Model" menu). For CHB-MIT, Siena and SeizeIT2 development recordings, the stream can use the frozen design made causal. Before the recording plays, a model is trained on the other patients plus this person's own EEG from at least 4 h before the recording starts, with half of each class's weight. Every label used then depends only on seizures that had already happened. The threshold is chosen on that earlier normal EEG (held out in 3 chunks), and the personal baseline comes from it too, so monitoring starts at the first window.
+
+Training takes a few minutes per recording the first time; the model is then cached in `data/models/personal/`. A recording with no seizure at least 4 h before it can't be personalized, and the tab says so. TUSZ is general only, since each file is a single session.
+
+```bash
+python -m preictal.ui.app --stream tusz:aaaaaajy_s001_t000.edf --speed 30
+python scripts/check_stream.py --all       # every saved session must match an offline run, window for window
+python scripts/rank_stream_patients.py --dataset seizeit2   # which recordings make the best demo
+python scripts/rank_stream_patients.py --dataset seizeit2 --patients sub-034 sub-073 --personalized
+```
+
+Controls: dataset, recording (type to filter; "with a seizure" lists only recordings with an annotated seizure), model (general or personalized), alarm target, playback speed (1× real time to 120×), "Fast baseline" (runs the general model's first 10 min as fast as they compute), and Start, Pause/Resume and Stop. Each session saves its report, per-window log, baseline and settings to `results/d3/stream/`.
 
 ## Pipeline
 
@@ -232,7 +264,7 @@ python -m preictal.ui.app --dataset chbmit --patient chb20 --at "day 2 03:50:00"
 | 8. SeizeIT2 adapter and lockbox | `src/preictal/data/seizeit2.py`, `scripts/extract_seizeit2.py`, `scripts/run_seizeit2.py` | Done (final test reported) |
 | 9. Continuous-personalization simulation | `src/preictal/evaluation/learning_curve.py`, `scripts/run_learning_curve.py` | Done |
 | 10. Improvement round and model explanation | `scripts/run_d2_plus.py`, `scripts/d2_plus_alarms.py`, `scripts/run_seizeit2_d21.py`, `scripts/plot_seizeit2_leadup.py`, `scripts/explain_seizeit2.py` | Done (D2.1 not confirmed) |
-| 11. Replay and live interface | `src/preictal/ui/`, `scripts/check_replay.py`, `scripts/replay_evidence.py`; `scripts/cyton_check.py` (connection check) | Replay done (alarms match the evaluation for all 36 patients with saved scores); TUSZ replay and live Cyton to come |
+| 11. Replay and live interface | `src/preictal/ui/`, `src/preictal/live/engine.py`, `scripts/train_stream_model.py`, `scripts/check_replay.py`, `scripts/check_stream.py`, `scripts/replay_evidence.py`; `scripts/cyton_check.py` (connection check) | Replay done (alarms match the evaluation for all 36 patients with saved scores); live stream of recordings done (including TUSZ); live Cyton to come |
 
 Tunable parameters, including the preictal window, sampling rate, alarm refractory period and random seeds, are read from `configs/default.yaml`. Parameters fixed by the verification plan are marked there.
 
@@ -244,7 +276,7 @@ Window level performance is measured by AUROC (preictal vs interictal) and a thr
 
 ## Tests
 
-225 automated tests run with `python -m pytest -q` from the repository root (about 5 seconds). They cover:
+237 automated tests run with `python -m pytest -q` from the repository root (about 30 seconds; two of them, which train models on synthetic features, are skipped unless `PREICTAL_SLOW=1`). They cover:
 
 * EDF reading and channel harmonization;
 * labeling rules and timelines;
@@ -259,6 +291,7 @@ Window level performance is measured by AUROC (preictal vs interictal) and a thr
 * the annotation and artifact audit: runs, artifact flags, the backward-only "recent artifact" rule and the onset check.
 * v3 heart-rate features and movement gating: beat detection on synthetic ECG (either polarity, sudden rate changes), that nothing after a window's end is used, missing-data rules, the movement index, the gate and its threshold search, and the extraction script end to end.
 * the replay interface (VT-21): thresholds and alarms identical to the reported evaluation's code on synthetic and saved scores, EEG placed and read at the right moment in µV (CHB-MIT clock placement, SeizeIT2 back to back with resampling), and the interface opening off screen.
+* the streaming engine: context and alarm logic identical to the offline code, the recording source identical to whole-file harmonization, scores independent of how the EEG is chunked and unchanged by stopping early (causal), alarm outcomes, the model bundle, and a full live session off screen checked against the offline engine. Also: personalized mode uses only EEG from at least 4 h before the recording and monitors from the first window, TUSZ stays general-only, and Pause/Resume works. Training the streaming and personalized models is tested on synthetic features when `PREICTAL_SLOW=1`.
 
 Long verification runs have their own scripts and write their evidence to `results/`. The README itself is checked by `scripts/check_readme.py` (VT-20).
 
@@ -269,7 +302,7 @@ Long verification runs have their own scripts and write their evidence to `resul
 | 1. Rebuild and first evaluation | [`docs/verification_results/D1.md`](docs/verification_results/D1.md) | VT-01 to VT-14 complete (VT-13 failed) |
 | 2. Final prototype with alarm logic | [`docs/verification_results/D2.md`](docs/verification_results/D2.md) | VT-15 and VT-17 failed, VT-16 passed; patient-specific test reported |
 | 2. Improvement round after the D1 feedback | [`docs/d1_feedback_responses.md`](docs/d1_feedback_responses.md), `results/d2_plus/`, `results/lockbox/d21_*` | Done: D2.1 not confirmed on the lockbox; frozen design stays final (evaluation methods v1.25–v1.33, Section 14; F2-19 to F2-23) |
-| 3. Interface and live Cyton test | [`docs/verification_results/D3.md`](docs/verification_results/D3.md) | VT-21 partly done: alarms match for CHB-MIT, Siena and SeizeIT2 (454 of 454 folds), TUSZ to come; VT-22 to VT-26 not started |
+| 3. Interface and live Cyton test | [`docs/verification_results/D3.md`](docs/verification_results/D3.md) | VT-21: alarms match for CHB-MIT, Siena and SeizeIT2 (454 of 454 folds); TUSZ streamed with the live engine, checked by `scripts/check_stream.py`; VT-22 to VT-26 (live Cyton) not started |
 
 ### Current model metrics
 
@@ -352,7 +385,7 @@ A planned sensitivity analysis with a 1-hour gap for normal EEG lowered the froz
 | 2 | README | 15% | Checked by `scripts/check_readme.py` (VT-20) |
 | 2 | Annotation and artifact audit (added): late onsets, unannotated seizures, artifacts and false alarms | – | Done: annotations hold up; artifact gate worth testing on the wearable ([evaluation methods](docs/evaluation_methods.md) v1.32–v1.33, Sections 14.16–14.17; F2-22, F2-23) |
 | 2 | Improvement round after the D1 feedback (added): preictal length, infra-slow and per-channel features, PPV/NPV, model explanation | – | Done: D2.1 not confirmed on new patients ([evaluation methods](docs/evaluation_methods.md) v1.25–v1.33, Section 14; [responses](docs/d1_feedback_responses.md)); unsupervised test and interictal-gap runs still to run |
-| 3 (20%) | Local interface showing dataset EEG, risk, threshold and alarms with times and warning times | 5% | Replay of CHB-MIT, Siena and SeizeIT2 built; alarms match the evaluation; TUSZ to come |
+| 3 (20%) | Local interface showing dataset EEG, risk, threshold and alarms with times and warning times | 5% | Replay of CHB-MIT, Siena and SeizeIT2 (alarms match the evaluation) and live stream of TUSZ, CHB-MIT, Siena and SeizeIT2 recordings built |
 | 3 | Results on untested data: SeizeIT2 lockbox per patient | 5% | Run in D2; shown per patient in the interface's lockbox tab |
 | 3 | Analysis report compared with D1 and D2 | 10% | Not started |
 | 3 | Real-time Cyton acquisition, live baseline, seizure-free recording (nice to have) | – | Not started |

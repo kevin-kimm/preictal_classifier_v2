@@ -1,0 +1,16 @@
+{
+ "recording": "/Users/kev/Desktop/preictal_classifier_v2/data/raw/seizeit2_v1.1.0/sub-005/ses-01/eeg/sub-005_ses-01_task-szMonitoring_run-23_eeg.edf",
+ "dataset": "seizeit2",
+ "target": 5.0,
+ "model_id": "fold0",
+ "threshold": 0.5345345345345345,
+ "model_file": "/Users/kev/Desktop/preictal_classifier_v2/data/models/stream_wearable.pkl",
+ "model_modified": "2026-12-13T13:42:50",
+ "data_root": "/Users/kev/Desktop/preictal_classifier_v2/data/raw",
+ "started": "2026-12-13T15:03:59",
+ "duration_s": 15159.5,
+ "windows_csv": "sub-005_ses-01_task-szMonitoring_run-23_eeg_target5_windows.csv",
+ "alarms_s": [
+  7620.0
+ ]
+}
